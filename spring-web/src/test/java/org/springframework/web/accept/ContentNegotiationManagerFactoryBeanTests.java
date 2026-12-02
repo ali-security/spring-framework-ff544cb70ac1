@@ -136,6 +136,26 @@ class ContentNegotiationManagerFactoryBeanTests {
 				.isEqualTo(Collections.singletonList(MediaType.IMAGE_GIF));
 	}
 
+	@Test
+	@SuppressWarnings("deprecation")
+	void favorPathDoesNotAddDynamicallyResolvedMappings() throws Exception {
+		this.factoryBean.setFavorPathExtension(true);
+		this.factoryBean.addMediaType("bar", new MediaType("application", "bar"));
+		this.factoryBean.afterPropertiesSet();
+		ContentNegotiationManager manager = this.factoryBean.getObject();
+
+		this.servletRequest.setRequestURI("/flower.foo");
+		assertThat(manager.resolveMediaTypes(this.webRequest))
+				.isEqualTo(Collections.singletonList(new MediaType("application", "foo")));
+
+		this.servletRequest.setRequestURI("/flower.gif");
+		assertThat(manager.resolveMediaTypes(this.webRequest))
+				.isEqualTo(Collections.singletonList(MediaType.IMAGE_GIF));
+
+		assertThat(manager.getMediaTypeMappings()).containsOnlyKeys("bar");
+		assertThat(manager.getAllFileExtensions()).containsExactly("bar");
+	}
+
 	@Test // SPR-10170
 	@SuppressWarnings("deprecation")
 	void favorPathWithIgnoreUnknownPathExtensionTurnedOff() {
@@ -177,6 +197,26 @@ class ContentNegotiationManagerFactoryBeanTests {
 
 		assertThatExceptionOfType(HttpMediaTypeNotAcceptableException.class)
 				.isThrownBy(() -> manager.resolveMediaTypes(this.webRequest));
+	}
+
+	@Test
+	void favorParameterDoesNotAddDynamicallyResolvedMappings() throws Exception {
+		this.factoryBean.setFavorParameter(true);
+		this.factoryBean.setUseRegisteredExtensionsOnly(false);
+		this.factoryBean.addMediaType("json", MediaType.APPLICATION_JSON);
+		this.factoryBean.afterPropertiesSet();
+		ContentNegotiationManager manager = this.factoryBean.getObject();
+
+		this.servletRequest.setRequestURI("/flower");
+		for (int i = 0; i < 100; i++) {
+			this.servletRequest.setParameter("format", "key" + i + ".xml");
+			assertThat(manager.resolveMediaTypes(this.webRequest))
+					.isEqualTo(Collections.singletonList(MediaType.APPLICATION_XML));
+		}
+
+		assertThat(manager.getMediaTypeMappings()).containsOnlyKeys("json");
+		assertThat(manager.getAllFileExtensions()).containsExactly("json");
+		assertThat(manager.resolveFileExtensions(MediaType.APPLICATION_XML)).isEmpty();
 	}
 
 	@Test
